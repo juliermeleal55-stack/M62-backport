@@ -34,7 +34,7 @@ on:
         default: false
         type: boolean
   push:
-    branches: [main]
+    branches: [main, "arena/**"]
   tags: ["v*"]
 
 permissions:
@@ -42,11 +42,11 @@ permissions:
 
 jobs:
   build:
-    name: Build (${{ inputs.model || 'beyond1lte' }})
+    name: Build (${{ inputs.model || (startsWith(github.ref, 'refs/heads/arena/') && 'beyond2lte') || 'beyond1lte' }})
     runs-on: ubuntu-22.04
     timeout-minutes: 360
     env:
-      MODEL: ${{ inputs.model || 'beyond1lte' }}
+      MODEL: ${{ inputs.model || (startsWith(github.ref, 'refs/heads/arena/') && 'beyond2lte') || 'beyond1lte' }}
       KSU: ${{ (inputs.ksu == false) && 'n' || 'y' }}
       RECOVERY: ${{ (inputs.recovery == true) && 'y' || 'n' }}
     steps:
