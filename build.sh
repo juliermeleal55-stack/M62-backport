@@ -46,6 +46,16 @@ echo "Preparing the build environment..."
 pushd $(dirname "$0") > /dev/null
 CORES=`cat /proc/cpuinfo | grep -c processor`
 
+# KernelSU is gitignored and must exist: drivers/Kconfig sources
+# drivers/kernelsu/Kconfig unconditionally, so even KSU=n builds fail without it.
+if [ ! -f drivers/kernelsu/kernel/Kconfig ]; then
+    echo "-----------------------------------------------"
+    echo "KernelSU not found! Cloning tiann/KernelSU..."
+    echo "-----------------------------------------------"
+    rm -rf drivers/kernelsu
+    git clone --depth=1 https://github.com/tiann/KernelSU drivers/kernelsu || abort
+fi
+
 # Define toolchain variables
 CLANG_DIR=$PWD/toolchain/neutron_18
 PATH=$CLANG_DIR/bin:$PATH
@@ -68,12 +78,19 @@ if [ ! -f "$CLANG_DIR/bin/clang-18" ]; then
     popd > /dev/null
 fi
 
+if [ ! -x "$CLANG_DIR/bin/clang-18" ]; then
+    echo "Neutron clang-18 is unavailable. Check network access and toolchain download logs."
+    exit 1
+fi
+
 MAKE_ARGS="
 LLVM=1 \
 LLVM_IAS=1 \
 ARCH=arm64 \
 O=out
 "
+
+KERNEL_DEFCONFIG=exynos9820_defconfig
 
 # Define specific variables
 case $MODEL in
@@ -127,12 +144,19 @@ if [[ "$RECOVERY_OPTION" == "y" ]]; then
     KSU_OPTION=n
 fi
 
-if [ -z $KSU_OPTION ]; then
-    read -p "Include KernelSU (y/N): " KSU_OPTION
+if [ -z "$KSU_OPTION" ]; then
+    if [ -t 0 ]; then
+        read -p "Include KernelSU (y/N): " KSU_OPTION
+    else
+        echo "Non-interactive shell: defaulting to KSU=n (pass --ksu y to enable)"
+        KSU_OPTION=n
+    fi
 fi
 
 if [[ "$KSU_OPTION" == "y" ]]; then
     KSU=ksu.config
+else
+    KSU=no-ksu.config
 fi
 
 rm -rf build/out/$MODEL
@@ -159,7 +183,7 @@ echo "-----------------------------------------------"
 echo "Building kernel using "$KERNEL_DEFCONFIG""
 echo "Generating configuration file..."
 echo "-----------------------------------------------"
-make ${MAKE_ARGS} -j$CORES exynos9820_defconfig $MODEL.config $KSU $RECOVERY || abort
+make ${MAKE_ARGS} -j$CORES $KERNEL_DEFCONFIG $MODEL.config $KSU $RECOVERY || abort
 
 echo "Building kernel..."
 echo "-----------------------------------------------"
@@ -233,7 +257,7 @@ if [ -z "$RECOVERY" ]; then
     cp build/update-binary build/out/$MODEL/zip/META-INF/com/google/android/update-binary
     cp build/updater-script build/out/$MODEL/zip/META-INF/com/google/android/updater-script
 
-    version=$(grep -o 'CONFIG_LOCALVERSION="[^"]*"' arch/arm64/configs/exynos9820_defconfig | cut -d '"' -f 2)
+    version=$(grep -o 'CONFIG_LOCALVERSION="[^"]*"' out/.config | cut -d '"' -f 2)
 
     version=${version:1}
 

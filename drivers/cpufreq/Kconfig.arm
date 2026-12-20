@@ -311,6 +311,15 @@ config ARM_EXYNOS_UFC
 
 	 If in doubt, say N.
 
+config M62_EXYNOS9820_CPUCL2_OC_3016
+	bool "Expose firmware-provided Exynos 9820 M4 3.016 GHz OPP"
+	depends on SOC_EXYNOS9820 && ARM_EXYNOS_ACME && ACPM_DVFS
+	default n
+	help
+	  Expose 3.016 GHz on CPUCL2 only when the active CAL/ACPM firmware
+	  already advertises that exact frequency. No new CPU voltage or PLL
+	  setting is synthesized. If the OPP is absent, the stock cap is kept.
+
 config ARM_EXYNOS_FF
 	bool "SAMSUNG EXYNOS FF(Frequency Filter) driver"
 	depends on ARCH_EXYNOS && EXYNOS_PSTATE_HAFM_TB

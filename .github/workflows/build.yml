@@ -1,67 +1,108 @@
-name: Compilar Kernel
+name: Build Kernel (Exynos 9820/9825)
+
+# Build completo via build.sh (ExtremeKernel):
+#   toolchain Neutron clang-18 + exynos9820_defconfig + fragmento do modelo
+#   (+ ksu.config / recovery.config) -> boot.img + dtb.img + dtbo.img + zip flashavel
+# Veja BUILDING.md para detalhes.
 
 on:
   workflow_dispatch:
+    inputs:
+      model:
+        description: "Aparelho (device)"
+        required: true
+        default: "beyond1lte"
+        type: choice
+        options:
+          - beyond0lte # Galaxy S10e (Exynos 9820)
+          - beyond1lte # Galaxy S10  (Exynos 9820)
+          - beyond2lte # Galaxy S10+ (Exynos 9820)
+          - beyondx    # Galaxy S10 5G (Exynos 9820)
+          - d1         # Galaxy Note10 (Exynos 9825)
+          - d1xks      # Galaxy Note10 5G KR (Exynos 9825)
+          - d2s        # Galaxy Note10+ (Exynos 9825)
+          - d2x        # Galaxy Note10+ 5G (Exynos 9825)
+          - d2xks      # Galaxy Note10+ 5G KR (Exynos 9825)
+      ksu:
+        description: "Incluir KernelSU"
+        required: true
+        default: true
+        type: boolean
+      recovery:
+        description: "Build para recovery (TWRP)"
+        required: true
+        default: false
+        type: boolean
   push:
-    branches:
-      - main
-      - bpf111
+    branches: [main]
+  tags: ["v*"]
+
+permissions:
+  contents: write # necessario para criar release em tags
 
 jobs:
   build:
+    name: Build (${{ inputs.model || 'beyond1lte' }})
     runs-on: ubuntu-22.04
-
+    timeout-minutes: 360
+    env:
+      MODEL: ${{ inputs.model || 'beyond1lte' }}
+      KSU: ${{ (inputs.ksu == false) && 'n' || 'y' }}
+      RECOVERY: ${{ (inputs.recovery == true) && 'y' || 'n' }}
     steps:
-      - name: Baixar código
+      - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            bc bison build-essential flex git libelf-dev libssl-dev \
+            libncurses-dev zip unzip python3 rsync cpio
+
+      # Cache da toolchain Neutron clang-18 (build.sh baixa via antman se nao existir).
+      # ATENCAO: se a versao -S=05012024 mudar no build.sh, atualize esta chave junto.
+      - name: Cache Neutron clang-18 toolchain
+        uses: actions/cache@v4
         with:
-          submodules: true
+          path: toolchain/neutron_18
+          key: neutron-clang-18-05012024-${{ runner.os }}
 
-      - name: Instalar dependências
+      # drivers/kernelsu e gitignored; drivers/Kconfig inclui kernel/Kconfig.
+      # Sem esta pasta o defconfig falha. (O build.sh tambem clona se estiver faltando.)
+      - name: Clone KernelSU
         run: |
-          sudo apt update
-          sudo apt install -y \
-            bc bison build-essential flex git libelf-dev libssl-dev libncurses-dev clang llvm lld zip unzip python3 rsync
+          if [ ! -f drivers/kernelsu/kernel/Kconfig ]; then
+            rm -rf drivers/kernelsu
+            git clone --depth=1 https://github.com/tiann/KernelSU drivers/kernelsu
+          fi
 
-      - name: Adicionar KernelSU
+      - name: Build kernel
         run: |
-          rm -rf drivers/kernelsu
-          git clone --depth=1 https://github.com/tiann/KernelSU drivers/kernelsu
+          chmod +x build.sh toolchain/mkbootimg toolchain/mkdtimg
+          ./build.sh --model "$MODEL" --ksu "$KSU" --recovery "$RECOVERY"
 
-      - name: Gerar configuração
-        run: |
-          export ARCH=arm64
-          export SUBARCH=arm64
-          make ARCH=arm64 exynos9820-m62xx_defconfig
-
-      - name: Configurar SELinux Permissivo
-        run: |
-          # Garante a desativação da imposição do SELinux
-          sed -i 's/CONFIG_SECURITY_SELINUX_ENFORCE=y/CONFIG_SECURITY_SELINUX_ENFORCE=n/g' .config
-          # Define o parâmetro de boot para permissivo
-          echo "CONFIG_SECURITY_SELINUX_BOOTPARAM_VALUE=0" >> .config
-          # Garante que o modo enforcing não seja forçado
-          echo "CONFIG_SECURITY_SELINUX_DISABLE=n" >> .config
-
-      - name: Atualizar configuração
-        run: |
-          make ARCH=arm64 olddefconfig
-
-      - name: Compilar Kernel
-        run: |
-          make -j2 \
-            ARCH=arm64 \
-            CC=clang \
-            LLVM=1 \
-            LLVM_IAS=1 \
-            V=1
-
-      - name: Salvar Kernel
+      - name: Upload flashable zip
+        if: env.RECOVERY == 'n'
         uses: actions/upload-artifact@v4
         with:
-          name: Kernel-build
+          name: kernel-${{ env.MODEL }}${{ env.KSU == 'y' && '-ksu' || '' }}-${{ github.run_number }}
+          path: build/out/${{ env.MODEL }}/*.zip
+          if-no-files-found: error
+
+      - name: Upload boot images
+        uses: actions/upload-artifact@v4
+        with:
+          name: boot-images-${{ env.MODEL }}-${{ github.run_number }}
           path: |
-            arch/arm64/boot/Image
-            arch/arm64/boot/Image.gz
-            arch/arm64/boot/Image.gz-dtb
-            arch/arm64/boot/dtb
+            build/out/${{ env.MODEL }}/boot.img
+            build/out/${{ env.MODEL }}/dtb.img
+            build/out/${{ env.MODEL }}/dtbo.img
+            build/out/${{ env.MODEL }}/Image
+          if-no-files-found: warn
+
+      - name: Create release (on tag)
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" build/out/"$MODEL"/*.zip --title "Kernel $GITHUB_REF_NAME" --generate-notes

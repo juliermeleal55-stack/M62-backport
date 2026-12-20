@@ -261,6 +261,35 @@ static int gpu_dvfs_update_config_data_from_dt(struct kbase_device *kbdev)
 
 	gpu_update_config_data_int(np, "gpu_max_clock", &platform->gpu_max_clock);
 	gpu_update_config_data_int(np, "gpu_max_clock_limit", &platform->gpu_max_clock_limit);
+#ifdef CONFIG_M62_EXYNOS9820_GPU_OC
+	{
+		struct dvfs_rate_volt cal_opps[48];
+		int nrates, i;
+		bool opp_available = false;
+
+		nrates = cal_dfs_get_rate_asv_table(platform->g3d_cmu_cal_id,
+						    cal_opps);
+		if (nrates > ARRAY_SIZE(cal_opps))
+			nrates = ARRAY_SIZE(cal_opps);
+		for (i = 0; i < nrates; i++) {
+			if (cal_opps[i].rate == CONFIG_M62_EXYNOS9820_GPU_OC_FREQ_KHZ * 1000UL &&
+			    cal_opps[i].volt) {
+				opp_available = true;
+				break;
+			}
+		}
+		if (opp_available) {
+			platform->gpu_max_clock = CONFIG_M62_EXYNOS9820_GPU_OC_FREQ_KHZ;
+			platform->gpu_max_clock_limit = CONFIG_M62_EXYNOS9820_GPU_OC_FREQ_KHZ;
+			pr_warn("G3D: enabling CAL/ASV-provided %u kHz OPP (%u uV)\n",
+				CONFIG_M62_EXYNOS9820_GPU_OC_FREQ_KHZ,
+				cal_opps[i].volt);
+		} else {
+			pr_warn("G3D: %u kHz OPP absent from CAL/ASV; keeping firmware limit\n",
+				CONFIG_M62_EXYNOS9820_GPU_OC_FREQ_KHZ);
+		}
+	}
+#endif
 	gpu_update_config_data_int(np, "gpu_min_clock", &platform->gpu_min_clock);
 	gpu_update_config_data_int(np, "gpu_dvfs_start_clock", &platform->gpu_dvfs_start_clock);
 	gpu_update_config_data_int(np, "gpu_dvfs_bl_config_clock", &platform->gpu_dvfs_config_clock);

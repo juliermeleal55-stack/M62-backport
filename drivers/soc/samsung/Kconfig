@@ -258,6 +258,26 @@ source "drivers/soc/samsung/debug/Kconfig"
 source "drivers/soc/samsung/exynos-hdcp/Kconfig"
 source "drivers/soc/samsung/exynos_cpu_perf/Kconfig"
 
+config M62_EXYNOS9820_GPU_OC
+	bool "Experimental Exynos 9820 G3D 1 GHz OPP"
+	depends on SOC_EXYNOS9820 && CAL_IF && ACPM_DVFS && MALI_DVFS
+	default n
+	help
+	  Replace the top G3D operating point with a 1 GHz experimental point.
+	  This modifies the local PLL lookup, CAL LUT and ACPM FVMAP. The fixed
+	  voltage is experimental and is not validated safe for every device.
+
+config M62_EXYNOS9820_GPU_OC_FREQ_KHZ
+	int
+	depends on M62_EXYNOS9820_GPU_OC
+	default 1000000
+
+config M62_EXYNOS9820_GPU_OC_VOLT_UV
+	int "Experimental G3D 1 GHz voltage (uV)"
+	depends on M62_EXYNOS9820_GPU_OC
+	range 600000 1100000
+	default 937500
+
 config SENSORS_FP_USI_NUMBER
 	depends on SENSORS_FINGERPRINT
 	int "Fingerprint usi gpio number"

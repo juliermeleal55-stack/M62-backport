@@ -1,6 +1,7 @@
 #include <linux/types.h>
 #include <linux/kernel.h>
 #include <linux/slab.h>
+#include <linux/string.h>
 #include <linux/io.h>
 #include <linux/debugfs.h>
 #include <linux/uaccess.h>
@@ -473,6 +474,18 @@ static void fvmap_copy_from_sram(void __iomem *map_base, void __iomem *sram_base
 		for (j = 0; j < fvmap_header[i].num_of_lv; j++) {
 			new->table[j].rate = old->table[j].rate;
 			new->table[j].volt = old->table[j].volt;
+#ifdef CONFIG_M62_EXYNOS9820_GPU_OC
+			if (j == 0 && !strcmp(vclk->name, "dvfs_g3d")) {
+				new->table[j].rate =
+					CONFIG_M62_EXYNOS9820_GPU_OC_FREQ_KHZ * 1000;
+				new->table[j].volt = CONFIG_M62_EXYNOS9820_GPU_OC_VOLT_UV;
+				vclk->lut[j].rate = new->table[j].rate;
+				vclk->max_freq = new->table[j].rate;
+				pr_warn("G3D experimental OPP: %u kHz at %u uV\n",
+					CONFIG_M62_EXYNOS9820_GPU_OC_FREQ_KHZ,
+					new->table[j].volt);
+			}
+#endif
 			pr_info("  lv : [%7d], volt = %d uV (%d %%) \n",
 				new->table[j].rate, new->table[j].volt,
 				volt_offset_percent);
@@ -484,6 +497,15 @@ static void fvmap_copy_from_sram(void __iomem *map_base, void __iomem *sram_base
 			for (k = 0; k < fvmap_header[i].num_of_members; k++) {
 				param_idx = fvmap_header[i].num_of_members * j + k;
 				new_param->val[param_idx] = old_param->val[param_idx];
+#ifdef CONFIG_M62_EXYNOS9820_GPU_OC
+				if (j == 0 && !strcmp(vclk->name, "dvfs_g3d") &&
+				    vclk->list[k] == PLL_G3D) {
+					new_param->val[param_idx] =
+						CONFIG_M62_EXYNOS9820_GPU_OC_FREQ_KHZ;
+					vclk->lut[j].params[k] =
+						CONFIG_M62_EXYNOS9820_GPU_OC_FREQ_KHZ;
+				}
+#endif
 				if (vclk->lut[j].params[k] != new_param->val[param_idx]) {
 					vclk->lut[j].params[k] = new_param->val[param_idx];
 					pr_info("Mis-match %s[%d][%d] : %d %d\n",

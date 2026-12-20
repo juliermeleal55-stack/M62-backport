@@ -1,5 +1,6 @@
 #include <linux/types.h>
 #include <linux/kernel.h>
+#include <linux/string.h>
 #include <linux/io.h>
 #include <soc/samsung/ect_parser.h>
 
@@ -473,6 +474,11 @@ static int vclk_get_dfs_info(struct vclk *vclk)
 
 	for (i = 0; i < vclk->num_rates; i++) {
 		vclk->lut[i].rate = dvfs_domain->list_level[i].level;
+#ifdef CONFIG_M62_EXYNOS9820_GPU_OC
+		if (i == 0 && !strcmp(vclk->name, "dvfs_g3d"))
+			vclk->lut[i].rate =
+				CONFIG_M62_EXYNOS9820_GPU_OC_FREQ_KHZ * 1000;
+#endif
 		params = kcalloc(vclk->num_list, sizeof(int), GFP_KERNEL);
 		if (!params) {
 			ret = -EVCLKNOMEM;

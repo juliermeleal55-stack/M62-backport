@@ -56,6 +56,10 @@ struct cmucal_pll_table apll_shared1_rate_table[] = {
 };
 
 struct cmucal_pll_table pll_g3d_rate_table[] = {
+#ifdef CONFIG_M62_EXYNOS9820_GPU_OC
+	/* 26 MHz * 500 / 13 = 1 GHz, within the PLL 0818X VCO range. */
+	PLL_RATE_MPS(1000000000, 500, 13, 0),
+#endif
 	PLL_RATE_MPS(245760000, 430, 13, 0),
 	PLL_RATE_MPS(650000000, 100, 1, 2),
 	PLL_RATE_MPS(320000000, 160, 13, 0),

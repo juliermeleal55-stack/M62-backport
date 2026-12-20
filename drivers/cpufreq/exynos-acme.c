@@ -1306,6 +1306,37 @@ static int init_dm(struct exynos_cpufreq_domain *domain,
 	return register_exynos_dm_freq_scaler(domain->dm_type, dm_scaler);
 }
 
+#ifdef CONFIG_M62_EXYNOS9820_CPUCL2_OC_3016
+static __init bool cal_table_has_rate(struct exynos_cpufreq_domain *domain,
+				       unsigned long target_rate)
+{
+	unsigned long *table;
+	int count, i;
+	bool found = false;
+
+	if (!domain->table_size)
+		return false;
+
+	table = kcalloc(domain->table_size, sizeof(*table), GFP_KERNEL);
+	if (!table)
+		return false;
+
+	count = cal_dfs_get_rate_table(domain->cal_id, table);
+	if (count > domain->table_size)
+		count = domain->table_size;
+
+	for (i = 0; i < count; i++) {
+		if (table[i] == target_rate) {
+			found = true;
+			break;
+		}
+	}
+
+	kfree(table);
+	return found;
+}
+#endif
+
 static __init int init_domain(struct exynos_cpufreq_domain *domain,
 					struct device_node *dn)
 {
@@ -1333,6 +1364,21 @@ static __init int init_domain(struct exynos_cpufreq_domain *domain,
 	val = exynos_pstate_get_boost_freq(cpumask_first(&domain->cpus));
 	if (val > domain->max_freq)
 		domain->max_freq = val;
+
+#ifdef CONFIG_M62_EXYNOS9820_CPUCL2_OC_3016
+	/*
+	 * Expose only an OPP that the running firmware already advertises.
+	 * The device-tree max-freq remains the stock safety cap otherwise.
+	 */
+	if (cpumask_first(&domain->cpus) == 6) {
+		if (cal_table_has_rate(domain, 3016000)) {
+			domain->max_freq = 3016000;
+			pr_warn("CPUCL2: enabling firmware-provided 3016000 kHz OPP\n");
+		} else {
+			pr_warn("CPUCL2: 3016000 kHz OPP absent from CAL/ACPM; keeping stock cap\n");
+		}
+	}
+#endif
 
 	if (of_property_read_bool(dn, "need-awake"))
 		domain->need_awake = true;
