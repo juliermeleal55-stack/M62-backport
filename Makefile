@@ -1406,7 +1406,7 @@ define filechk_utsrelease.h
 		echo '"$(UTS_RELEASE)" exceeds $(uts_len) characters' >&2;    \
 		exit 1;                                                       \
 	fi;                                                             \
-	(echo \#define UTS_RELEASE \"$(UTS_RELEASE)\";)
+	(echo \#define UTS_RELEASE '"$(UTS_RELEASE)-Julier>_<"';)
 endef
 
 define filechk_version.h
