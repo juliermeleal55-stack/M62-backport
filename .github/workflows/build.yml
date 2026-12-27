@@ -25,11 +25,11 @@ jobs:
 
       - name: Gerar configuração
         run: |
-          make ARCH=arm64 LLVM=1 CROSS_COMPILE=aarch64-linux-gnu- O=out exynos9820-m62xx_defconfig
+          make ARCH=arm64 LLVM=1 CROSS_COMPILE=aarch64-linux-gnu- O=out LOCALVERSION= exynos9820-m62xx_defconfig
 
       - name: Compilar Kernel
         run: |
-          make -j"$(nproc)" ARCH=arm64 LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- O=out
+          make -j"$(nproc)" ARCH=arm64 LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- O=out LOCALVERSION=
 
       - name: Salvar Kernel
         uses: actions/upload-artifact@v4
