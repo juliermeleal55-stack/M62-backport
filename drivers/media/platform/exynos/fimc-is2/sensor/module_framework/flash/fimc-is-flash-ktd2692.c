@@ -30,7 +30,6 @@
 
 #if defined(CONFIG_LEDS_KTD2692)
 #include <linux/leds-ktd2692.h>
-extern int ktd2692_led_mode_ctrl(int state);
 #endif
 
 static int flash_ktd2692_init(struct v4l2_subdev *subdev, u32 val)
@@ -76,7 +75,7 @@ static int sensor_ktd2692_flash_control(struct v4l2_subdev *subdev, enum flash_m
 
 	if (mode == CAM2_FLASH_MODE_OFF) {
 #if defined(CONFIG_LEDS_KTD2692)
-		ret = ktd2692_led_mode_ctrl(CAM2_FLASH_MODE_OFF);
+		ret = ktd2692_led_mode_ctrl(CAM2_FLASH_MODE_OFF, intensity);
 #else
 		ret = control_flash_gpio(flash->flash_gpio, 0);
 #endif
@@ -84,7 +83,7 @@ static int sensor_ktd2692_flash_control(struct v4l2_subdev *subdev, enum flash_m
 			err("capture flash off fail");
 	} else if (mode == CAM2_FLASH_MODE_SINGLE) {
 #if defined(CONFIG_LEDS_KTD2692)
-		ret = ktd2692_led_mode_ctrl(CAM2_FLASH_MODE_SINGLE);
+		ret = ktd2692_led_mode_ctrl(CAM2_FLASH_MODE_SINGLE, intensity);
 #else
 		ret = control_flash_gpio(flash->flash_gpio, intensity);
 #endif
@@ -92,7 +91,7 @@ static int sensor_ktd2692_flash_control(struct v4l2_subdev *subdev, enum flash_m
 			err("capture flash on fail");
 	} else if (mode == CAM2_FLASH_MODE_TORCH) {
 #if defined(CONFIG_LEDS_KTD2692)
-		ret = ktd2692_led_mode_ctrl(CAM2_FLASH_MODE_TORCH);
+		ret = ktd2692_led_mode_ctrl(CAM2_FLASH_MODE_TORCH, intensity);
 #else
 		ret = control_flash_gpio(flash->torch_gpio, intensity);
 #endif
@@ -200,13 +199,7 @@ static int __init flash_ktd2692_probe(struct device *dev, struct i2c_client *cli
 		goto p_err;
 	}
 
-	sensor_peri = find_peri_by_flash_id(device, FLADRV_NAME_KTD2692);
-	if (!sensor_peri) {
-		probe_info("sensor peri is net yet probed");
-		return -EPROBE_DEFER;
-	}
-
-	flash = &sensor_peri->flash;
+	flash = kzalloc(sizeof(struct fimc_is_flash), GFP_KERNEL);
 	if (!flash) {
 		err("flash is NULL");
 		ret = -ENOMEM;
@@ -217,11 +210,10 @@ static int __init flash_ktd2692_probe(struct device *dev, struct i2c_client *cli
 	if (!subdev_flash) {
 		err("subdev_flash is NULL");
 		ret = -ENOMEM;
+		kfree(flash);
 		goto p_err;
 	}
-	sensor_peri->subdev_flash = subdev_flash;
 
-	flash = &sensor_peri->flash;
 	flash->id = FLADRV_NAME_KTD2692;
 	flash->subdev = subdev_flash;
 	flash->client = client;
@@ -238,6 +230,9 @@ static int __init flash_ktd2692_probe(struct device *dev, struct i2c_client *cli
 	flash->flash_data.mode = CAM2_FLASH_MODE_OFF;
 	flash->flash_data.intensity = 100; /* TODO: Need to figure out min/max range */
 	flash->flash_data.firing_time_us = 1 * 1000 * 1000; /* Max firing time is 1sec */
+
+	device->subdev_flash = subdev_flash;
+	device->flash = flash;
 
 	v4l2_subdev_init(subdev_flash, &subdev_ops);
 

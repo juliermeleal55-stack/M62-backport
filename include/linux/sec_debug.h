@@ -703,12 +703,10 @@ extern void sec_debug_tsp_command_history(char *buf);
 #define sec_debug_tsp_command_history()			do { } while (0)
 #endif /* CONFIG_SEC_DEBUG_TSP_LOG */
 
-#ifdef CONFIG_INPUT_TOUCHSCREEN
 #ifdef CONFIG_TOUCHSCREEN_DUMP_MODE
 struct tsp_dump_callbacks {
 	void (*inform_dump)(void);
 };
-#endif
 #endif
 
 #ifdef CONFIG_SEC_DEBUG_LIMIT_BACKTRACE
