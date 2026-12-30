@@ -65,6 +65,14 @@ static void gpex_dvfs_context_init(struct device **dev)
 			gpexbe_devicetree_get_int(interactive_info.highspeed_load);
 		dvfs.interactive.highspeed_delay =
 			gpexbe_devicetree_get_int(interactive_info.highspeed_delay);
+		/*
+		 * Julier: resposta mais rapida sob carga, sem overclock.
+		 * Feito no codigo porque o instalador pode manter o DTB do aparelho.
+		 * O DT original usa 260 MHz, carga 94 e sem atraso.
+		 */
+		dvfs.interactive.highspeed_clock = 433000;
+		dvfs.interactive.highspeed_load = 85;
+		dvfs.interactive.highspeed_delay = 0;
 	} else if (!strncmp("joint", of_string, strlen("joint"))) {
 		dvfs.governor_type = G3D_DVFS_GOVERNOR_JOINT;
 	} else if (!strncmp("static", of_string, strlen("static"))) {
@@ -82,7 +90,8 @@ static void gpex_dvfs_context_init(struct device **dev)
 	}
 
 	dvfs.gpu_dvfs_config_clock = gpexbe_devicetree_get_int(gpu_dvfs_bl_config_clock);
-	dvfs.polling_speed = gpexbe_devicetree_get_int(gpu_dvfs_polling_time);
+	/* Julier: avalia a carga a cada 20 ms (o DT original usa 30) */
+	dvfs.polling_speed = 20;
 }
 
 static int gpu_dvfs_calculate_env_data(void)
