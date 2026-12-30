@@ -1,12 +1,12 @@
-### AnyKernel3 - Galaxy S10 Exynos (beyond1lte) - OVERCLOCK
+### AnyKernel3 - Galaxy S10/S10+ Exynos (__MODELO__)
 properties() { '
-kernel.string=Julier >_< OVERCLOCK (S10, teste)
+kernel.string=Julier >_< OVERCLOCK (__MODELO__, teste)
 do.devicecheck=1
 do.modules=0
 do.systemless=1
 do.cleanup=1
 do.cleanuponabort=0
-device.name1=beyond1lte
+device.name1=__MODELO__
 device.name2=
 supported.versions=
 supported.patchlevels=

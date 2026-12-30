@@ -9,7 +9,12 @@ on:
 
 jobs:
   build:
+    name: Compilar (${{ matrix.model }})
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [beyond1lte, beyond2lte]   # S10 e S10+ (Exynos)
     env:
       ARGS: ARCH=arm64 LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- O=out LOCALVERSION=
 
@@ -25,9 +30,9 @@ jobs:
           sudo apt install -y \
             bc bison build-essential cpio flex git libelf-dev libssl-dev libncurses-dev clang llvm lld zip unzip python3 rsync
 
-      - name: Gerar configuração do S10 (beyond1lte)
+      - name: Gerar configuração
         run: |
-          make $ARGS exynos9820_defconfig beyond1lte.config ksu.config
+          make $ARGS exynos9820_defconfig ${{ matrix.model }}.config ksu.config
           bash scripts/config --file out/.config \
             -d KSU_KPROBES_HOOK -d LOCALVERSION_AUTO --set-str LOCALVERSION "" \
             -e SECURITY_SELINUX_ALWAYS_ENFORCE -d SECURITY_SELINUX_ALWAYS_PERMISSIVE
@@ -37,13 +42,13 @@ jobs:
         run: make -j"$(nproc)" $ARGS
 
       - name: Montar instalador
-        run: bash installer/montar.sh out S10-G973F-Julier-OC.zip
+        run: bash installer/montar.sh ${{ matrix.model }}
 
       - name: Salvar instalador
         uses: actions/upload-artifact@v4
         with:
-          name: Instalador-S10-overclock
+          name: Instalador-${{ matrix.model }}-Julier-OC
           if-no-files-found: error
           path: |
-            S10-G973F-Julier-OC.zip
+            *-Julier-OC.zip
             out/.config
