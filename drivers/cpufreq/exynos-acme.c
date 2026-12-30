@@ -987,7 +987,7 @@ __ATTR(freqvar_idlelatency, S_IRUGO | S_IWUSR,
 		show_freqvar_idlelatency, store_freqvar_idlelatency);
 
 
-static int cpu_undervolt = 35000;
+static int cpu_undervolt; /* Julier: 0; so afeta as tabelas de energia */
 
 /*********************************************************************
  *                  INITIALIZE EXYNOS CPUFREQ DRIVER                 *

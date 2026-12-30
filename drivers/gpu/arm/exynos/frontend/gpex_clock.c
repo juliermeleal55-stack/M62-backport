@@ -588,3 +588,15 @@ int gpex_clock_get_voltage(int clk)
 		return -EINVAL;
 	}
 }
+
+/* Julier: limite do seletor de overclock. 0 remove o limite. */
+int gpex_clock_julier_cap(int clock)
+{
+	if (gpex_clock_get_max_clock() <= 0)
+		return -EAGAIN;
+
+	if (clock <= 0)
+		return gpex_clock_lock_clock(GPU_CLOCK_MAX_UNLOCK, JULIER_LOCK, 0);
+
+	return gpex_clock_lock_clock(GPU_CLOCK_MAX_LOCK, JULIER_LOCK, clock);
+}
